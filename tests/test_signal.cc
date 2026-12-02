@@ -6,6 +6,9 @@
 #include <swiftnav/glo_map.h>
 #include <swiftnav/signal.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "check_utils.h"
 
 /* Include singal.c here to have a chance to turn off asserts.
@@ -538,6 +541,64 @@ TEST(TestSignal, SubConstellationToConstellation) {
             sub_constellation_to_constellation(SUB_CONSTELLATION_QZS));
   EXPECT_EQ(CONSTELLATION_GAL,
             sub_constellation_to_constellation(SUB_CONSTELLATION_GAL));
+}
+
+std::vector<gnss_signal_t> comparison_test_signals() {
+  const u16 sats[] = {0, 1, MAX_NUM_SATS, MAX_NUM_SATS + 1, 255, 256, 65535};
+  std::vector<gnss_signal_t> sids;
+  for (int code = CODE_INVALID; code < CODE_COUNT; code++) {
+    for (const u16 sat : sats) {
+      sids.push_back({sat, static_cast<code_t>(code)});
+    }
+  }
+  return sids;
+}
+
+TEST(TestSignal, CppOperatorsMatchSidHash) {
+  const std::vector<gnss_signal_t> sids = comparison_test_signals();
+  for (const gnss_signal_t &a : sids) {
+    for (const gnss_signal_t &b : sids) {
+      const uint32_t hash_a = sid_hash(a);
+      const uint32_t hash_b = sid_hash(b);
+      EXPECT_EQ(a == b, hash_a == hash_b);
+      EXPECT_EQ(a != b, hash_a != hash_b);
+      EXPECT_EQ(a < b, hash_a < hash_b);
+      EXPECT_EQ(a > b, hash_a > hash_b);
+      EXPECT_EQ(a <= b, hash_a <= hash_b);
+      EXPECT_EQ(a >= b, hash_a >= hash_b);
+    }
+  }
+}
+
+TEST(TestSignal, CppSortMatchesSidHash) {
+  std::vector<gnss_signal_t> sids = comparison_test_signals();
+  std::reverse(sids.begin(), sids.end());
+  std::vector<gnss_signal_t> by_hash = sids;
+  std::sort(sids.begin(), sids.end());
+  std::sort(by_hash.begin(),
+            by_hash.end(),
+            [](const gnss_signal_t &a, const gnss_signal_t &b) {
+              return sid_hash(a) < sid_hash(b);
+            });
+  ASSERT_EQ(sids.size(), by_hash.size());
+  for (size_t i = 0; i < sids.size(); i++) {
+    EXPECT_EQ(sids[i].code, by_hash[i].code);
+    EXPECT_EQ(sids[i].sat, by_hash[i].sat);
+  }
+}
+
+TEST(TestSignal, CppOperatorsOrderOutOfRangeCodes) {
+  /* Code 255 and CODE_INVALID have the same sid_hash(). */
+  const gnss_signal_t a = {1, CODE_INVALID};
+  const gnss_signal_t b = {1, static_cast<code_t>(255)};
+  ASSERT_EQ(sid_hash(a), sid_hash(b));
+  EXPECT_FALSE(a == b);
+  EXPECT_TRUE(a != b);
+  EXPECT_TRUE(a < b);
+  EXPECT_FALSE(b < a);
+  EXPECT_TRUE(b > a);
+  EXPECT_TRUE(a <= b);
+  EXPECT_TRUE(b >= a);
 }
 
 }  // namespace

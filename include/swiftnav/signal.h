@@ -633,28 +633,39 @@ u16 code_to_sig_count(const code_t code);
 #ifdef __cplusplus
 } /* extern "C" */
 
+/* Same results as comparing sid_hash() for valid signals. The constellation
+ * depends only on the code, so equal codes do not need sid_hash(). */
 static inline bool operator==(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) == sid_hash(b);
+  return (a.code == b.code) && (a.sat == b.sat);
 }
 
 static inline bool operator!=(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) != sid_hash(b);
+  return !(a == b);
 }
 
 static inline bool operator<(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) < sid_hash(b);
+  if (a.code == b.code) {
+    return a.sat < b.sat;
+  }
+  const uint32_t hash_a = sid_hash(a);
+  const uint32_t hash_b = sid_hash(b);
+  if (hash_a != hash_b) {
+    return hash_a < hash_b;
+  }
+  /* Only out of range codes can have equal hashes. */
+  return a.code < b.code;
 }
 
 static inline bool operator>(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) > sid_hash(b);
+  return b < a;
 }
 
 static inline bool operator<=(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) <= sid_hash(b);
+  return !(b < a);
 }
 
 static inline bool operator>=(const gnss_signal_t &a, const gnss_signal_t &b) {
-  return sid_hash(a) >= sid_hash(b);
+  return !(a < b);
 }
 #endif /* __cplusplus */
 
