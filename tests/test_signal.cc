@@ -588,7 +588,6 @@ TEST(TestSignal, CppSortMatchesSidHash) {
 }
 
 TEST(TestSignal, CppOperatorsOrderOutOfRangeCodes) {
-  /* Code 255 and CODE_INVALID have the same sid_hash(). */
   const gnss_signal_t a = {1, CODE_INVALID};
   const gnss_signal_t b = {1, static_cast<code_t>(255)};
   ASSERT_EQ(sid_hash(a), sid_hash(b));
